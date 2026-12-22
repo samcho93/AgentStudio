@@ -7,6 +7,7 @@ import { TARGETS, zipFiles, type TargetId } from './export';
 import { MODEL_SUGGESTIONS, type ProviderId } from './llm/providers';
 import { applyPatch, proposeProject, recommendElement, reviewProject, type Candidate } from './llm/studio';
 import { Editor } from './ui/Editor';
+import { Graph } from './ui/Graph';
 import { DEFAULT_SETTINGS, downloadBlob, loadDraft, loadSettings, saveDraft, saveSettings, type Settings } from './ui/settings';
 
 const initialProject = (): Project => {
@@ -43,6 +44,7 @@ export function App() {
   const [settings, setSettingsRaw] = useState<Settings>(loadSettings);
   const [showSettings, setShowSettings] = useState(false);
   const [sel, setSel] = useState<{ kind: Kind; id: string } | null>(null);
+  const [view, setView] = useState<'graph' | 'cards'>('graph');
   const [busy, setBusy] = useState<string>('');
   const [error, setError] = useState('');
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
@@ -120,6 +122,12 @@ export function App() {
   const select = (kind: Kind, id: string) => {
     setSel({ kind, id });
     setCandidates(null);
+  };
+
+  const onAddKind = (kind: Kind) => {
+    const r = addElement(project, kind);
+    setProject(r.project);
+    select(kind, r.id);
   };
 
   const jumpTo = (target: string) => {
@@ -249,11 +257,26 @@ export function App() {
         <div className="panel-head">
           <h2><span className="step">2</span> 구성도</h2>
           <div className="legend">
+            <div className="tabs" role="tablist" aria-label="구성도 보기 방식">
+              <button type="button" role="tab" aria-selected={view === 'graph'} className={view === 'graph' ? 'tab on' : 'tab'} onClick={() => setView('graph')}>관계도</button>
+              <button type="button" role="tab" aria-selected={view === 'cards'} className={view === 'cards' ? 'tab on' : 'tab'} onClick={() => setView('cards')}>카드 목록</button>
+            </div>
             <span className="tag tag-rec">LLM 추천</span>
             <span className="tag">직접 지정</span>
           </div>
         </div>
-        <div className="lanes">
+        {view === 'graph' && (
+          <>
+            <div className="graph-add" role="group" aria-label="요소 추가">
+              <span className="muted">요소 추가</span>
+              {LANES.filter((l) => l.kind !== 'harness').map((l) => (
+                <button key={l.kind} type="button" className="add" onClick={() => onAddKind(l.kind)}>+ {l.label}</button>
+              ))}
+            </div>
+            <Graph project={project} issues={ruleIssues} sel={sel} onSelect={select} />
+          </>
+        )}
+        <div className="lanes" hidden={view !== 'cards'}>
           {LANES.map((lane) => {
             const items = itemsOf(project, lane.kind);
             return (
